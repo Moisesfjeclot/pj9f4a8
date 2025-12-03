@@ -1,61 +1,38 @@
- # -*- mode: ruby -*
-# vi: set ft=ruby :
- # VARIABLES
- BOX_IMAGE = "debian/bookworm64"
- PROVIDER = "virtualbox"
- NOM_MAQUINA_VIRTUAL = "pj9f4a8_mogona"
- NUM_CPUS = 3
- MEMORIA_RAM = 3072
- HOSTNAME = "pj9f4a8-mogona.fjeclot.local"
- CARPETA_MAQ_FIS = "../projectes"
- CARPETA_MAQ_VIR = "/home/vagrant/projectes"
- TIPUS_DE_XARXA = "public_network"
- PORT_VIR1 = 80
- PORT_FIS1 = 8000
- PORT_VIR2 = 443 
-PORT_FIS2 = 8443
- PROT = "tcp" 
-# CONFIGURACIÓ DE LA MÀQUINA
- Vagrant.configure("2") do |config|
- # BOX
- config.vm.box = BOX_IMAGE
-  # CONFIGURACIÓ ESPECÍFICA DEL PROVIDER
- config.vm.provider PROVIDER do |provider|
- provider.name = NOM_MAQUINA_VIRTUAL
- provider.memory = MEMORIA_RAM
- provider.cpus = NUM_CPUS
- provider.customize ['modifyvm', :id, '--clipboard', 'bidirectional']
- end
- # CONFIGURACIÓ GENERAL
- config.vm.hostname = HOSTNAME
- config.vm.synced_folder CARPETA_MAQ_FIS,CARPETA_MAQ_VIR
- config.vm.network "forwarded_port", guest: PORT_VIR1, host: PORT_FIS1, protocol: PROT
- config.vm.network "forwarded_port", guest: PORT_VIR2, host: PORT_FIS2, protocol: PROT
- # PROGRAMARI A INSTAL·LAR I ORDRES A EXECUTAR DURANT LA CREACIÓ DE LA MÀQUINA 
-config.vm.provision "shell", inline: <<-SHELL
- #
- # 1- Actualització de la llista de programari. Instal·lació del programari general
- #
-sudo apt-get update -y
-sudo apt-get install -y aptitude net-tools whois
- #
- # 2- Ordres d'instal·lació de Docker. Permís a l'usuari vagrant per utiitzar Docker sense sudo
- #
- # 2- Ordres d’instal·lació de Docker. Permís a l’usuari vagrant per utilitzar Docker sense sudo
-#
-# 2.1- Programari necessari per poder instal·lar Docker
-sudo apt-get -y install apt-transport-https ca-certificates curl gnupg
-# 2.2- Clau GPG per poder comprovar la signatura i integritat del programari descarregat
-curl -fsSL https://download.docker.com/linux/debian/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker.gpg
-# 2.3- Afegint el dipòsit a sources.list
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker.gpg] \
-https://download.docker.com/linux/debian bookworm stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
-# 2.4- Descarregant el programari bàsic de Docker
-sudo apt-get -y update
-sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
-# 2.5- Afegint l’usuari vagrant al grup docker
-sudo gpasswd -a vagrant docker
+Vagrant.configure("2") do |config|
+  config.vm.box = "debian/bookworm64"
 
- SHELL
-  
+  config.vm.provider "virtualbox" do |vb|
+    vb.name = "pj9f4a8_mogona"
+    vb.cpus = 3
+    vb.memory = 3072
+  end
+
+  config.vm.hostname = "pj9f4f8-mogona.fjeclot.local"
+
+  config.vm.synced_folder "../projectes", "/home/vagrant/projectes", type: "virtualbox"
+
+  config.vm.network "public_network"
+
+  config.vm.provision "shell", inline: <<-SHELL
+    apt-get update
+
+    apt-get install -y net-tools whois aptitude
+
+    apt-get install -y ca-certificates curl gnupg
+    install -m 0755 -d /etc/apt/keyrings
+    curl -fsSL https://download.docker.com/linux/debian/gpg | gpg --dearmor -o /etc/apt/keyrings/docker.gpg
+    chmod a+r /etc/apt/keyrings/docker.gpg
+
+    echo \
+      "deb [arch=$(dpkg --print-architecture) signed-by=/etc/apt/keyrings/docker.gpg] https://download.docker.com/linux/debian \
+      $(. /etc/os-release && echo "$VERSION_CODENAME") stable" | \
+      tee /etc/apt/sources.list.d/docker.list > /dev/null
+    apt-get update
+    apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+
+
+    usermod -aG docker vagrant
+
+    echo "Instalación completada de net-tools, whois, aptitude y Docker."
+  SHELL
 end
